@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha1"
 	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"log"
 	"time"
@@ -23,6 +24,13 @@ const (
 	upgrade = upgrade_ + sWsA
 	ugLen   = len(upgrade)
 	SWsKLen = 24
+
+	Cont = iota
+	Txt
+	Bin
+	Close = iota + 8
+	Ping
+	Pong
 )
 
 type SWsK [SWsKLen]byte
@@ -39,29 +47,45 @@ func Upgrade(secWebsocketKey SWsK) (buf [ugLen]byte) {
 }
 
 type Bound struct {
-	B, E int
+	B, E uint64
 }
 
-func Frame(buf []byte) (fin bool, op byte, pl Bound) {
+func Frame(buf []byte) (fin bool, op byte, payload Bound, consumed uint64) {
 	if buf[1]&0b10000000 != 0b10000000 {
-		buf[1] ^= 0b10000000
 		return
 	}
 	buf[1] ^= 0b10000000
+	var mask [4]byte
 	fin = buf[0]&0b10000000 == 0b10000000
 	op = buf[0] & 0b00001111
-	plL := int(buf[1] & 0b01111111)
+	plL := uint64(buf[1] & 0b01111111)
 	switch plL {
 	case 126:
-	case 127:
-	default:
-		mask := buf[2:6]
-		payload := buf[6 : 6+plL]
-		for i := 0; i < plL; i++ {
-			payload[i] ^= mask[i&0b11]
+		plL = uint64(binary.BigEndian.Uint16(buf[2:4]))
+		copy(mask[:], buf[4:8])
+		for i := uint64(0); i < plL; i++ {
+			buf[i+4] = buf[i+8] ^ mask[i&0b11]
 		}
-		copy(buf[2:], payload)
-		pl = Bound{2, 2 + plL}
+		payload = Bound{4, 4 + plL}
+		consumed = 8 + plL
+	case 127:
+		plL = binary.BigEndian.Uint64(buf[2:10])
+		copy(mask[:], buf[10:14])
+		for i := uint64(0); i < plL; i++ {
+			buf[i+10] = buf[i+14] ^ mask[i&0b11]
+		}
+		payload = Bound{10, 10 + plL}
+		consumed = 14 + plL
+	default:
+		if op == 0b1001 {
+			buf[0] ^= 0b0011
+		}
+		copy(mask[:], buf[2:6])
+		for i := uint64(0); i < plL; i++ {
+			buf[i+2] = buf[i+6] ^ mask[i&0b11]
+		}
+		payload = Bound{2, 2 + plL}
+		consumed = 6 + plL
 	}
 	return
 }
@@ -133,12 +157,13 @@ func (s *Server) OnTraffic(c gnet.Conn) gnet.Action {
 
 	ctx := c.Context()
 	if ctx != nil {
-		fin, _, pl := Frame(buf)
-		if !fin || (pl == Bound{}) {
+		_, op, pl, consumed := Frame(buf)
+		if (op == Close || pl == Bound{}) {
+			println("ws closed")
 			return gnet.Close
 		}
 		c.Write(buf[:pl.E])
-		c.Discard(pl.E + 4)
+		c.Discard(int(consumed))
 		return gnet.None
 	}
 	sWsK := hr.KV{[]byte("Sec-WebSocket-Key"), nil}
