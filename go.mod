@@ -1,4 +1,4 @@
-module github.com/birowo/wssvr
+module github.com/birowo/wsserver
 
 go 1.27.4
 
