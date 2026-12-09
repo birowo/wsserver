@@ -10,11 +10,8 @@ import (
 	"github.com/panjf2000/gnet/v2"
 )
 
-var client = []byte(`
-<!DOCTYPE html>
-<html>
-<body>
-
+var client = []byte(`<!DOCTYPE html>
+<html><body>
   <input id="pesan" type="text" placeholder="Ketik pesan">
   <button id="btnKirim" onclick="kirim()" disabled>Kirim</button>
   <ul id="log"></ul>
@@ -33,8 +30,8 @@ var client = []byte(`
       tulisLog("Terhubung ke server");
     };
 
-    ws.onmessage = (event) => {
-      tulisLog("Server: " + event.data);
+    ws.onmessage = evt => {
+      tulisLog("Server: " + evt.data);
     };
 
     ws.onclose = () => {
@@ -44,19 +41,17 @@ var client = []byte(`
 
     ws.onerror = () => {
       btnKirim.disabled = true;
-      tulisLog("Terjadi error koneksi");
+      tulisLog("Koneksi error");
     };
 
     function kirim() {
       ws.send(pesan.value);
       tulisLog("Anda: " + pesan.value);
       pesan.value = "";
+			pesan.focus();
     }
   </script>
-
-</body>
-</html>
-`)
+</body></html>`)
 
 type Server struct {
 	gnet.BuiltinEventEngine

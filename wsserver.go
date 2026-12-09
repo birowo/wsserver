@@ -18,13 +18,14 @@ const (
 	upgrade = upgrade_ + sWsA
 	ugLen   = len(upgrade)
 	SWsKLen = 24
-
-	Cont = iota
-	Txt
-	Bin
-	Close = iota + 8
-	Ping
-	Pong
+)
+const (
+	Cont  = 0
+	Txt   = 1
+	Bin   = 2
+	Close = 8
+	Ping  = 9
+	Pong  = 0xa
 )
 
 type SWsK [SWsKLen]byte
@@ -41,10 +42,10 @@ func Upgrade(secWebsocketKey SWsK) (buf [ugLen]byte) {
 }
 
 type Bound struct {
-	B, E uint64
+	B, E int
 }
 
-func Frame(buf []byte) (fin bool, op byte, payload Bound, consumed uint64) {
+func Frame(buf []byte) (fin bool, op byte, payload Bound, consumed int) {
 	if len(buf) < 6 || buf[1]&0b10000000 != 0b10000000 {
 		return
 	}
@@ -52,43 +53,47 @@ func Frame(buf []byte) (fin bool, op byte, payload Bound, consumed uint64) {
 	var mask [4]byte
 	fin = buf[0]&0b10000000 == 0b10000000
 	op = buf[0] & 0b00001111
-	plL := uint64(buf[1] & 0b01111111)
-	switch plL {
+	plLen := int(buf[1] & 0b01111111)
+	switch plLen {
 	case 126:
-		plL = uint64(binary.BigEndian.Uint16(buf[2:4]))
-		consumed = 8 + plL
-		if uint64(len(buf)) < consumed {
+		plLen = int(binary.BigEndian.Uint16(
+			buf[2:4],
+		))
+		consumed = 8 + plLen
+		if len(buf) < consumed {
 			return
 		}
 		copy(mask[:], buf[4:8])
-		for i := uint64(0); i < plL; i++ {
+		for i := 0; i < plLen; i++ {
 			buf[i+4] = buf[i+8] ^ mask[i&0b11]
 		}
-		payload = Bound{4, 4 + plL}
+		payload = Bound{4, 4 + plLen}
 	case 127:
-		plL = binary.BigEndian.Uint64(buf[2:10])
-		consumed = 14 + plL
-		if uint64(len(buf)) < consumed {
+		plLen = int(binary.BigEndian.Uint64(
+			buf[2:10],
+		))
+		consumed = 14 + plLen
+		if len(buf) < consumed {
 			return
 		}
 		copy(mask[:], buf[10:14])
-		for i := uint64(0); i < plL; i++ {
+		for i := 0; i < plLen; i++ {
 			buf[i+10] = buf[i+14] ^ mask[i&0b11]
 		}
-		payload = Bound{10, 10 + plL}
+		payload = Bound{10, 10 + plLen}
 	default:
-		consumed = 6 + plL
-		if uint64(len(buf)) < consumed {
+		consumed = 6 + plLen
+		if len(buf) < consumed {
 			return
 		}
 		if op == 0b1001 {
 			buf[0] ^= 0b0011
 		}
 		copy(mask[:], buf[2:6])
-		for i := uint64(0); i < plL; i++ {
+		for i := 0; i < plLen; i++ {
 			buf[i+2] = buf[i+6] ^ mask[i&0b11]
 		}
-		payload = Bound{2, 2 + plL}
+		payload = Bound{2, 2 + plLen}
 	}
 	return
 }
