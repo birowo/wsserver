@@ -21,11 +21,11 @@ var client = []byte(`
 
   <script>
     const ws = new WebSocket("ws://localhost:8080/ws");
-    const log = document.getElementById("log");
-    const btnKirim = document.getElementById("btnKirim");
 
     function tulisLog(teks) {
-      log.innerHTML += ` + "`" + `<li>${teks}</li>` + "`" + `;
+			const li = document.createElement("li");
+			log.appendChild(li)
+      li.textContent = teks;
     }
 
     ws.onopen = () => {
@@ -48,10 +48,9 @@ var client = []byte(`
     };
 
     function kirim() {
-      const input = document.getElementById("pesan");
-      ws.send(input.value);
-      tulisLog("Anda: " + input.value);
-      input.value = "";
+      ws.send(pesan.value);
+      tulisLog("Anda: " + pesan.value);
+      pesan.value = "";
     }
   </script>
 
@@ -87,7 +86,7 @@ func (s *Server) OnTraffic(c gnet.Conn) gnet.Action {
 		return gnet.None
 	}
 	sWsK := hr.KV{[]byte("Sec-WebSocket-Key"), nil}
-	_, path, _, _, incomplete, _, consumed, err := hr.Parse(buf, &sWsK)
+	_, path, _, _, _, incomplete, _, consumed, err := hr.Parse(buf, &sWsK)
 	if err != nil {
 		log.Println(err)
 		return gnet.Close
@@ -99,8 +98,9 @@ func (s *Server) OnTraffic(c gnet.Conn) gnet.Action {
 	var sWsKv ws.SWsK
 	copy(sWsKv[:], sWsK.V)
 	path_ := [...]byte{' ', ' ', ' '}
-	copy(path_[:], buf[path.Bgn:path.End])
+	copy(path_[:], buf[path.B:path.E])
 	c.Discard(consumed)
+	println(string(path_[:]))
 	switch path_ {
 	case [...]byte{'/', ' ', ' '}:
 		cl := hr.ContentLength(len(client))
@@ -108,19 +108,24 @@ func (s *Server) OnTraffic(c gnet.Conn) gnet.Action {
 		response := [][]byte{
 			hr.StatusOK,
 			date[:],
-			[]byte("text/html; charset=utf-8\r\n"),
-			[]byte("Connection: Keep-Alive\r\n"),
+			hr.MimeHTML,
+			hr.HeaderKeepAlive,
 			cl[:],
-			[]byte("\r\n"),
+			hr.RN,
 			client,
 		}
 		c.AsyncWritev(response, nil)
 	case [...]byte{'/', 'w', 's'}:
 		upgrade := ws.Upgrade(sWsKv)
-
-		fmt.Printf("xxx: %q\n%q\n", sWsK, upgrade)
+		fmt.Printf(
+			"ws-key: %q\nupgrade: %q\n",
+			sWsK, upgrade,
+		)
 		c.AsyncWrite(upgrade[:], nil)
 		c.SetContext(struct{}{})
+	default:
+		println(string(hr.StatusNotFound))
+		c.AsyncWrite(hr.StatusNotFound, nil)
 	}
 	return gnet.None
 }

@@ -1,5 +1,5 @@
-github.com/birowo/httprequest v0.0.0-20261205093128-5680dde63855 h1:rnu6CsIjnkYSL8F0ygSr4db86CBXJA7r/MKas2xDqos=
-github.com/birowo/httprequest v0.0.0-20261205093128-5680dde63855/go.mod h1:N4fvhuuwxpOHS4u2qQDE+W/rHAt3JdSyzlgRodCPmzU=
+github.com/birowo/httprequest v0.0.0-20261209032056-1973e4fa67bc h1:bknXSo2jip6rtPTEDJ7t20qVj99iJtPoolg+cbvvtng=
+github.com/birowo/httprequest v0.0.0-20261209032056-1973e4fa67bc/go.mod h1:N4fvhuuwxpOHS4u2qQDE+W/rHAt3JdSyzlgRodCPmzU=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/panjf2000/ants/v2 v2.12.1 h1:BWvU2wHpyXWxhhNXsGB6JXLCNbshyLd1QxvoAmZnu10=

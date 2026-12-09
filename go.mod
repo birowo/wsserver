@@ -3,7 +3,7 @@ module github.com/birowo/wsserver
 go 1.27.4
 
 require (
-	github.com/birowo/httprequest v0.0.0-20261205093128-5680dde63855
+	github.com/birowo/httprequest v0.0.0-20261209032056-1973e4fa67bc
 	github.com/panjf2000/gnet/v2 v2.10.0
 )
 
